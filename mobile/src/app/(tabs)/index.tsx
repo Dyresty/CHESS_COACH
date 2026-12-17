@@ -12,6 +12,9 @@ import { Button, Mark, Row, Rule, T, Title } from '../../ui/kit'
 import { Screen } from '../../ui/Screen'
 import { font, radius, space, usePalette } from '../../ui/theme'
 
+// Bump when the guide gets a new page, so everyone sees it once.
+const GUIDE_VERSION = 2
+
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 export default function Today() {
@@ -29,8 +32,8 @@ export default function Today() {
   const next = session[0]
   // People who set up before the guide existed see it once.
   useEffect(() => {
-    if (!settings.username || settings.seenGuide) return
-    setState((s) => ({ ...s, settings: { ...s.settings, seenGuide: true } }))
+    if (!settings.username || settings.seenGuide === GUIDE_VERSION) return
+    setState((s) => ({ ...s, settings: { ...s.settings, seenGuide: GUIDE_VERSION } }))
     router.push('/guide')
   }, [settings.username, settings.seenGuide])
   const kicker = `${DAYS[opened.getDay()]}${days ? ` · ${days} day streak` : ''}`
@@ -56,7 +59,7 @@ export default function Today() {
             style={{ borderWidth: 1.5, borderColor: p.ink, borderRadius: radius, padding: space.m, fontFamily: font.text, fontSize: 17, color: p.ink }}
           />
           <Button label="Continue" disabled={!name.trim()} onPress={() => {
-              setState((s) => ({ ...s, settings: { ...s.settings, username: name.trim(), seenGuide: true } }))
+              setState((s) => ({ ...s, settings: { ...s.settings, username: name.trim(), seenGuide: GUIDE_VERSION } }))
               router.push('/guide')
             }} />
         </View>
@@ -67,7 +70,7 @@ export default function Today() {
   return (
     <Screen>
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <Title kicker={kicker}>{session.length ? `${session.length} positions today` : gameCount ? 'All caught up' : 'Let’s read your games'}</Title>
+        <Title kicker={kicker}>{session.length ? `${session.length} position${session.length === 1 ? '' : 's'} today` : gameCount ? 'All caught up' : 'Let’s read your games'}</Title>
         <Row style={{ gap: space.m }}>
           <Pressable onPress={() => router.push('/guide')} hitSlop={12} accessibilityRole="button">
             <T size={14} weight="medium" tone="soft">
@@ -84,6 +87,9 @@ export default function Today() {
 
       {next ? (
         <View style={{ gap: space.m }}>
+          <T tone="soft" style={{ marginTop: -space.m }}>
+            Moments from your own games where you went wrong. Find the better move.
+          </T>
           <Board fen={next.fen} orientation={next.userColor} disabled coordinates={false} highlight={next.lastMove ? [next.lastMove.slice(0, 2), next.lastMove.slice(2, 4)] : []} />
           <Row>
             <T size={15} tone="soft">
@@ -116,6 +122,16 @@ export default function Today() {
           <T weight="bold">Safe or not?</T>
           <T size={15} tone="soft">
             {quizSize} quick yes-or-no calls on real moves from your games. Trains the check you skip when you rush.
+          </T>
+        </Pressable>
+      )}
+
+      {gameCount > 0 && (
+        <Pressable onPress={() => router.push('/games')} accessibilityRole="button" style={{ gap: 2 }}>
+          <Rule style={{ marginBottom: space.m }} />
+          <T weight="bold">Review your games ›</T>
+          <T size={15} tone="soft">
+            Every move of your chess.com games rated from Brilliant to Blunder. Play on from any point.
           </T>
         </Pressable>
       )}

@@ -16,7 +16,7 @@ export function WinCurve({
   curve: number[]
   width: number
   height?: number
-  marks?: { ply: number; kind: 'blunder' | 'mistake' }[]
+  marks?: { ply: number; color: string }[]
   cursor?: number
 }) {
   const p = usePalette()
@@ -32,7 +32,7 @@ export function WinCurve({
       <Path d={line} stroke={p.ink} strokeWidth={1.5} fill="none" />
       {cursor !== undefined && <Line x1={x(cursor)} x2={x(cursor)} y1={0} y2={height} stroke={p.good} strokeWidth={1.5} />}
       {marks.map((m) => (
-        <Circle key={m.ply} cx={x(m.ply)} cy={y(curve[m.ply] ?? 50)} r={4} fill={m.kind === 'blunder' ? p.blunder : p.mistake} />
+        <Circle key={m.ply} cx={x(m.ply)} cy={y(curve[m.ply] ?? 50)} r={4} fill={m.color} />
       ))}
     </Svg>
   )

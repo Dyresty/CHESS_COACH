@@ -8,6 +8,7 @@ import type { Score } from '../../../core/types'
 import { negate, winChance } from '../../../core/winprob'
 import { BeforeYouMove } from '../components/BeforeYouMove'
 import { engine } from '../engine/engine'
+import { allGames } from '../lib/library'
 import { setState, useStore } from '../state/store'
 import { Board } from '../ui/Board'
 import { Button, Mark, Note, Row, T } from '../ui/kit'
@@ -23,8 +24,27 @@ function apply(fen: string, moves: string[]) {
 /** Second Chance: play on from a position from your game, against a bot you can beat. */
 export default function Play() {
   const p = usePalette()
-  const { id } = useLocalSearchParams<{ id: string }>()
-  const mistake = useStore((s) => s.mistakes[id])
+  const { id, game, ply } = useLocalSearchParams<{ id?: string; game?: string; ply?: string }>()
+  const fromMistake = useStore((s) => (id ? s.mistakes[id] : undefined))
+  const library = useStore((s) => s.library)
+  const games = useStore((s) => s.games)
+  const mistake = useMemo(() => {
+    if (fromMistake) return { ...fromMistake, heading: `You played ${fromMistake.played} here. Play it out again.` }
+    const source = game ? allGames(games, library).find((g) => g.id === game) : undefined
+    if (!source) return undefined
+    const c = new Chess()
+    c.loadPgn(source.pgn)
+    const history = c.history({ verbose: true })
+    const at = Math.max(0, Math.min(history.length, Number(ply) || 0))
+    const prev = at > 0 ? history[at - 1] : undefined
+    return {
+      fen: at === 0 ? new Chess().fen() : prev!.after,
+      userColor: source.userColor,
+      moveNumber: Math.floor(at / 2) + 1,
+      lastMoveSan: prev?.san,
+      heading: `Your game vs ${source.opponent}, from move ${Math.floor(at / 2) + 1}. Play it your way.`,
+    }
+  }, [fromMistake, game, ply, library, games])
   const guardOn = useStore((s) => s.settings.safetyCheck)
   const level = useStore((s) => (s.settings.botLevel ?? 'easy') as BotLevel)
   const [moves, setMoves] = useState<string[]>([])
@@ -153,10 +173,10 @@ export default function Play() {
       </Row>
       <View style={{ gap: 2 }}>
         <T size={13} weight="medium" tone="soft">
-          Second chance · your game, move {mistake.moveNumber}
+          {fromMistake ? 'Second chance' : 'Play on'} · move {mistake.moveNumber}
         </T>
         <T size={22} weight="display">
-          You played {mistake.played} here. Play it out again.
+          {mistake.heading}
         </T>
         <T size={14} tone="soft">
           You are {you}, the bot plays your opponent. {BOT_LEVELS[level].label} bot. {BOT_LEVELS[level].blurb}

@@ -56,11 +56,11 @@ export function toImportedGame(g: ApiGame, username: string): ImportedGame | nul
 }
 
 /** Most recent games first, newest month first, up to `limit`. */
-export async function fetchRecentGames(username: string, opts: { limit: number; timeClass?: string }): Promise<ImportedGame[]> {
+export async function fetchRecentGames(username: string, opts: { limit: number; timeClass?: string; months?: number }): Promise<ImportedGame[]> {
   const user = encodeURIComponent(username.trim().toLowerCase())
   const { archives } = await getJson<{ archives: string[] }>(`${API}/${user}/games/archives`)
   const games: ImportedGame[] = []
-  for (const archive of [...archives].reverse().slice(0, 6)) {
+  for (const archive of [...archives].reverse().slice(0, opts.months ?? 6)) {
     const { games: month } = await getJson<{ games: ApiGame[] }>(archive)
     for (const g of [...month].reverse()) {
       if (opts.timeClass && g.time_class !== opts.timeClass) continue

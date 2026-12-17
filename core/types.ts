@@ -1,4 +1,5 @@
 import type { Card } from 'ts-fsrs'
+import type { GameReview } from './review'
 
 export type Color = 'w' | 'b'
 
@@ -56,6 +57,8 @@ export interface GameSummary {
   pgn?: string
   /** Your winning chances after each ply, 0 to 100, for the game graph. */
   curve?: number[]
+  /** A label for every move by both players, and each side's accuracy. */
+  review?: GameReview
   /** A few of your good moves from this game, used as the "safe" answers. */
   safeMoves?: SafetyItem[]
   endTime: number
@@ -101,7 +104,7 @@ export interface Settings {
   newPerDay: number
   botLevel?: 'easy' | 'medium' | 'hard'
   /** Set once the How it works guide has been shown. */
-  seenGuide?: boolean
+  seenGuide?: boolean | number
 }
 
 export interface State {
@@ -110,6 +113,8 @@ export interface State {
   mistakes: Record<string, Mistake>
   /** yyyy-mm-dd -> number of new mistakes introduced that day */
   newIntroduced: Record<string, number>
+  /** Your chess.com games as downloaded, newest first, analysed or not. */
+  library?: Record<string, ImportedGame>
   /** yyyy-mm-dd -> positions trained that day */
   activity?: Record<string, number>
 }

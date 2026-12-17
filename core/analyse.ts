@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js'
 import { createEmptyCard } from 'ts-fsrs'
 import { tagMistake, uciToMove } from './patterns'
+import { reviewGame } from './review'
 import type { EvalResult, Evaluator, GameSummary, ImportedGame, Mistake, PatternTag, SafetyItem } from './types'
 import { negate, winChance } from './winprob'
 
@@ -112,6 +113,7 @@ export async function analyseGame(
       url: game.url,
       pgn: game.pgn,
       curve,
+      review: reviewGame(history, evals),
       safeMoves: spread(goodMoves, SAFE_MOVES_PER_GAME),
       endTime: game.endTime,
       opponent: game.opponent,

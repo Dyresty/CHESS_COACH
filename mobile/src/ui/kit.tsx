@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { CLASS_INFO, type MoveClass } from '../../../core/review'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
 import { font, radius, space, usePalette } from './theme'
 
@@ -122,3 +123,37 @@ const styles = StyleSheet.create({
   button: { minHeight: 50, borderRadius: radius, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.l },
   quiet: { minHeight: 40, paddingHorizontal: 0, alignItems: 'flex-start' },
 })
+
+/** The colour for a Game Review move label. */
+export function useClassColor() {
+  const p = usePalette()
+  return (cls: MoveClass): string =>
+    ({
+      brilliant: p.brilliant,
+      great: p.great,
+      best: p.good,
+      excellent: p.excellent,
+      good: p.okay,
+      book: p.book,
+      forced: p.inkSoft,
+      inaccuracy: p.inaccuracy,
+      mistake: p.mistake,
+      miss: p.miss,
+      blunder: p.blunder,
+    })[cls]
+}
+
+/** A round badge with the label's glyph, like the marks on a scoresheet. */
+export function ClassBadge({ cls, size = 20 }: { cls: MoveClass; size?: number }) {
+  const color = useClassColor()(cls)
+  const p = usePalette()
+  const glyph = CLASS_INFO[cls].glyph
+  return (
+    <View
+      accessibilityLabel={CLASS_INFO[cls].label}
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Text style={{ color: p.paper, fontFamily: font.bold, fontSize: Math.round(size * (glyph.length > 1 ? 0.48 : 0.6)), lineHeight: Math.round(size * 0.75) }}>{glyph}</Text>
+    </View>
+  )
+}

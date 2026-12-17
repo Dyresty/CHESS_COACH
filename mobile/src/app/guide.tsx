@@ -2,11 +2,12 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Board } from '../ui/Board'
-import { Button, Mark, ProgressBar, Row, T } from '../ui/kit'
+import { CLASS_INFO, MOVE_CLASSES } from '../../../core/review'
+import { Button, ClassBadge, Mark, ProgressBar, Row, T } from '../ui/kit'
 import { Screen } from '../ui/Screen'
 import { space } from '../ui/theme'
 
-type Page = { title: string; body: string[]; marks?: boolean; board?: { fen: string; highlight: string[] } }
+type Page = { title: string; body: string[]; marks?: boolean; classes?: boolean; board?: { fen: string; highlight: string[] } }
 
 // Black has just grabbed the pawn on e4. White to move: find the better reply.
 const SAMPLE = 'r1bqkb1r/pppp1ppp/2n5/4p3/2B1n3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4'
@@ -50,6 +51,15 @@ const PAGES: Page[] = [
     ],
   },
   {
+    title: 'Review any game.',
+    body: [
+      'Games lists your chess.com history. Tap a game and every move, yours and your opponent’s, gets a label like on chess.com: Brilliant, Great, Best, down to Mistake, Miss and Blunder. You also get an accuracy score for each side.',
+      'Step through move by move, or tap Next key moment to jump to where the game was won or lost. Tap Show on the board to see the better move as a green arrow.',
+      'Tap Play on from here at any move to take over the game against the bot.',
+    ],
+    classes: true,
+  },
+  {
     title: 'Second Chance: play it out.',
     body: [
       'From any mistake, tap Play it out from here. You keep your side and a bot plays your opponent, starting from that exact position.',
@@ -61,7 +71,7 @@ const PAGES: Page[] = [
     title: 'Watch one number.',
     body: [
       'Progress shows your blunders per game. At your level, getting that number down moves your rating more than anything else.',
-      'Mistakes groups everything by cause, so you can see which habit to fix. Replays in Games show where each game turned.',
+      'Mistakes groups everything by cause, so you can see which habit to fix. ',
       'Best routine: play on chess.com, import here after, then do Today’s positions.',
     ],
   },
@@ -111,6 +121,16 @@ export default function Guide() {
               <T size={15} style={{ flex: 1 }}>
                 {text}
               </T>
+            </Row>
+          ))}
+        </View>
+      )}
+      {page.classes && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.s }}>
+          {MOVE_CLASSES.map((cls) => (
+            <Row key={cls} style={{ width: '50%' }}>
+              <ClassBadge cls={cls} size={22} />
+              <T size={15}>{CLASS_INFO[cls].label}</T>
             </Row>
           ))}
         </View>

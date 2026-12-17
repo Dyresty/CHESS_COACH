@@ -17,6 +17,13 @@ const light = {
   blunderWash: '#F1DCD5',
   goodWash: '#DCE8DE',
   mistakeWash: '#F2E4C8',
+  brilliant: '#167F7A',
+  great: '#3A68A0',
+  excellent: '#4F8A4E',
+  okay: '#7D8C5C',
+  book: '#8A6A48',
+  inaccuracy: '#9A7D0F',
+  miss: '#B8502F',
 }
 
 export type Palette = typeof light
@@ -38,6 +45,13 @@ const dark: Palette = {
   blunderWash: '#3A221D',
   goodWash: '#1D2E24',
   mistakeWash: '#352A17',
+  brilliant: '#4EC3BC',
+  great: '#82A9DA',
+  excellent: '#9CCB94',
+  okay: '#B5C29A',
+  book: '#C9A57E',
+  inaccuracy: '#E2C55A',
+  miss: '#EB8E6E',
 }
 
 export function usePalette(): Palette {
