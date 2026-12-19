@@ -69,9 +69,11 @@ export default function Today() {
 
   return (
     <Screen>
-      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <Title kicker={kicker}>{session.length ? `${session.length} position${session.length === 1 ? '' : 's'} today` : gameCount ? 'All caught up' : 'Let’s read your games'}</Title>
-        <Row style={{ gap: space.m }}>
+      <Row style={{ justifyContent: 'space-between', marginBottom: -space.m }}>
+        <T size={13} weight="medium" tone="soft">
+          {kicker}
+        </T>
+        <Row style={{ gap: space.l }}>
           <Pressable onPress={() => router.push('/guide')} hitSlop={12} accessibilityRole="button">
             <T size={14} weight="medium" tone="soft">
               Guide
@@ -84,6 +86,7 @@ export default function Today() {
           </Pressable>
         </Row>
       </Row>
+      <Title>{session.length ? `${session.length} position${session.length === 1 ? '' : 's'} to train` : gameCount ? 'All caught up' : 'Let’s read your games'}</Title>
 
       {next ? (
         <View style={{ gap: space.m }}>
@@ -107,19 +110,32 @@ export default function Today() {
         </View>
       ) : (
         <View style={{ gap: space.m }}>
-          <T tone="soft">
-            {gameCount
-              ? 'Nothing is due. Play a game on chess.com, then import it here and tomorrow’s positions will be waiting.'
-              : `We’ll pull your last 10 ${settings.timeClass === 'all' ? '' : settings.timeClass + ' '}games and look at every move you made.`}
-          </T>
-          <ImportPanel kind={gameCount ? 'secondary' : 'primary'} />
+          {gameCount ? (
+            <T tone="soft">Nothing is due. Play a game on chess.com, then import it here and tomorrow’s positions will be waiting.</T>
+          ) : (
+            <View style={{ gap: space.s }}>
+              {[
+                `We download your last 10 ${settings.timeClass === 'all' ? '' : settings.timeClass + ' '}games from chess.com.`,
+                'Stockfish checks every move you made and finds your mistakes.',
+                'Each day you fix a few of them here, until you stop making them.',
+              ].map((line, i) => (
+                <Row key={line} style={{ alignItems: 'flex-start' }}>
+                  <T size={20} weight="display" tone="good" style={{ width: 22 }}>
+                    {i + 1}
+                  </T>
+                  <T style={{ flex: 1 }}>{line}</T>
+                </Row>
+              ))}
+            </View>
+          )}
+          <ImportPanel kind={gameCount ? 'secondary' : 'primary'} autoStart={!gameCount} />
         </View>
       )}
 
       {quizSize >= 4 && (
         <Pressable onPress={() => router.push('/quiz')} accessibilityRole="button" style={{ gap: 2 }}>
           <Rule style={{ marginBottom: space.m }} />
-          <T weight="bold">Safe or not?</T>
+          <T weight="bold">Safe or not? ›</T>
           <T size={15} tone="soft">
             {quizSize} quick yes-or-no calls on real moves from your games. Trains the check you skip when you rush.
           </T>

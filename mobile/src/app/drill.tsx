@@ -126,17 +126,19 @@ export default function Drill() {
 
       <View style={{ gap: 2 }}>
         <T size={13} weight="medium" tone="soft">
-          {m.userColor === 'w' ? 'White' : 'Black'} to move · from your game, move {m.moveNumber}
+          From your game, move {m.moveNumber} · you are {m.userColor === 'w' ? 'White' : 'Black'}
         </T>
-        <Row>
-          <T size={22} weight="display">
-            You played {m.played}
-          </T>
+        <Row style={{ alignItems: 'flex-start' }}>
           <Mark kind={m.severity} size={22} />
-          <T size={22} weight="display">
-            Find better.
+          <T size={22} weight="display" style={{ flex: 1 }}>
+            You played {m.played} here. It was a {m.severity}.
           </T>
         </Row>
+        {(phase === 'solve' || phase === 'hint') && (
+          <T size={15} tone="soft">
+            Find a better move. Tap a piece, then tap the square to move it.
+          </T>
+        )}
       </View>
 
       <Board
@@ -153,7 +155,7 @@ export default function Drill() {
       {phase === 'hint' && (
         <Note tone="mistake">
           <T>
-            {tried} isn’t it. {pattern.habit}
+            {tried} isn’t it. Hint: {pattern.habit}
           </T>
           <Button kind="quiet" label="Show me the answer" onPress={reveal} />
         </Note>
@@ -166,11 +168,11 @@ export default function Drill() {
               <T weight="bold">{phase === 'solved' ? `${solvedWith} works.` : `The move was ${m.best}.`}</T>
             </Row>
             <T>
-              {pattern.label}. {pattern.why}
+              Why {m.played} was bad: {pattern.why}
               {phase === 'solved' && solvedWith !== m.best ? ` The engine’s first choice was ${m.best}.` : ''}
             </T>
             <T size={14} tone="soft">
-              Line: {m.bestLine.join('  ')}
+              How it could go: {m.bestLine.join('  ')}
             </T>
           </Note>
           <T size={15}>

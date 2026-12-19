@@ -92,12 +92,7 @@ export function Rule({ style }: { style?: StyleProp<ViewStyle> }) {
 
 /** A chess annotation glyph: ?? blunder, ? mistake, ! good. */
 export function Mark({ kind, size = 18 }: { kind: 'blunder' | 'mistake' | 'good'; size?: number }) {
-  const glyph = { blunder: '??', mistake: '?', good: '!' }[kind]
-  return (
-    <T size={size} weight="display" tone={kind}>
-      {glyph}
-    </T>
-  )
+  return <ClassBadge cls={kind === 'good' ? 'best' : kind} size={Math.round(size * 1.1)} />
 }
 
 export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {

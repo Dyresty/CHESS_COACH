@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
-import Svg, { Rect } from 'react-native-svg'
+import Svg, { G, Rect, Text as SvgText } from 'react-native-svg'
 import { PATTERNS } from '../../../../core/patterns'
 import { weaknessRanking } from '../../../../core/session'
 import { isRetired } from '../../../../core/srs'
@@ -8,7 +8,7 @@ import { streak } from '../../../../core/state'
 import { useStore } from '../../state/store'
 import { Row, Rule, T, Title } from '../../ui/kit'
 import { Screen } from '../../ui/Screen'
-import { space, usePalette } from '../../ui/theme'
+import { font, space, usePalette } from '../../ui/theme'
 
 const average = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0)
 
@@ -57,6 +57,9 @@ export default function Progress() {
             blunders per game
           </T>
         </Row>
+        <T size={15} tone="soft">
+          Lower is better. Players who stop blundering pieces climb fastest at your level. A good first goal is under 1.
+        </T>
         {before !== null && (
           <T size={15} tone={rate <= before ? 'good' : 'blunder'} weight="medium">
             {rate < before ? `Down from ${before.toFixed(1)}` : rate > before ? `Up from ${before.toFixed(1)}` : 'Same as'} in the 10 games before
@@ -65,16 +68,40 @@ export default function Progress() {
       </View>
 
       <View onLayout={(e) => setChartWidth(e.nativeEvent.layout.width)} style={{ gap: space.xs }}>
-        <Svg width={chartWidth} height={H}>
+        <T size={13} weight="medium" tone="soft">
+          Blunders in each game, oldest on the left
+        </T>
+        <Svg width={chartWidth} height={H + 18}>
           {chart.map((g, i) => {
             const h = Math.max(2, (g.blunders / max) * H)
             const color = g.result === 'win' ? p.good : g.result === 'loss' ? p.blunder : p.inkSoft
-            return <Rect key={g.id} x={i * (barW + barGap)} y={H - h} width={Math.max(1, barW)} height={h} rx={2} fill={color} />
+            const x = i * (barW + barGap)
+            return (
+              <G key={g.id}>
+                <Rect x={x} y={H + 18 - h} width={Math.max(1, barW)} height={h} rx={2} fill={color} />
+                {barW >= 10 && (
+                  <SvgText x={x + barW / 2} y={H + 14 - h} fontSize={11} fill={p.inkSoft} textAnchor="middle" fontFamily={font.medium}>
+                    {g.blunders}
+                  </SvgText>
+                )}
+              </G>
+            )
           })}
         </Svg>
-        <T size={12} tone="soft">
-          Blunders in each game, oldest to newest. Green won, red lost.
-        </T>
+        <Row style={{ gap: space.m }}>
+          <Row style={{ gap: 4 }}>
+            <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: p.good }} />
+            <T size={12} tone="soft">Won</T>
+          </Row>
+          <Row style={{ gap: 4 }}>
+            <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: p.blunder }} />
+            <T size={12} tone="soft">Lost</T>
+          </Row>
+          <Row style={{ gap: 4 }}>
+            <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: p.inkSoft }} />
+            <T size={12} tone="soft">Draw</T>
+          </Row>
+        </Row>
       </View>
 
       <Rule />

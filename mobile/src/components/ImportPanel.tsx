@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { ChessComError } from '../../../core/chesscom'
 import { importFromChessCom, type ImportProgress } from '../lib/importer'
@@ -6,7 +6,8 @@ import { useStore } from '../state/store'
 import { Button, ProgressBar, T } from '../ui/kit'
 import { space } from '../ui/theme'
 
-export function ImportPanel({ kind = 'secondary' }: { kind?: 'primary' | 'secondary' }) {
+/** `autoStart` begins the first import by itself, so a new user doesn't have to find the button. */
+export function ImportPanel({ kind = 'secondary', autoStart = false }: { kind?: 'primary' | 'secondary'; autoStart?: boolean }) {
   const username = useStore((s) => s.settings.username)
   const timeClass = useStore((s) => s.settings.timeClass)
   const [progress, setProgress] = useState<ImportProgress | null>(null)
@@ -26,6 +27,13 @@ export function ImportPanel({ kind = 'secondary' }: { kind?: 'primary' | 'second
       setProgress(null)
     }
   }
+
+  const started = useRef(false)
+  useEffect(() => {
+    if (!autoStart || !username || started.current) return
+    started.current = true
+    void run()
+  }, [autoStart, username])
 
   const label = timeClass === 'all' ? 'Import my latest games' : `Import my latest ${timeClass} games`
   return (

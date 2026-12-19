@@ -28,6 +28,7 @@ export default function Mistakes() {
   return (
     <Screen>
       <Title kicker={total ? `${fixed} of ${total} fixed` : undefined}>Mistakes</Title>
+      {total > 0 && <T tone="soft">Every mistake from your games, grouped by what went wrong. A mistake counts as fixed once you solve it and it isn’t due again for a week.</T>}
       {!total && <T tone="soft">Nothing here yet. Import your games from Today and every mistake you made will be sorted here by cause.</T>}
       {groups.map(([tag, list]) => (
         <View key={tag} style={{ gap: space.s }}>
