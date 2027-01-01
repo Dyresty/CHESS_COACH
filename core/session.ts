@@ -1,10 +1,10 @@
 import { isDue } from './srs'
-import { today } from './state'
+import { isBotGame, today } from './state'
 import type { GameSummary, Mistake, PatternTag, SafetyItem, State } from './types'
 
 /** Pattern counts across the most recent games, biggest first, ignoring the catch-all tag. */
 export function weaknessRanking(games: GameSummary[], recent = 20): { tag: PatternTag; count: number; perGame: number }[] {
-  const latest = [...games].sort((a, b) => b.endTime - a.endTime).slice(0, recent)
+  const latest = games.filter((g) => !isBotGame(g.id)).sort((a, b) => b.endTime - a.endTime).slice(0, recent)
   const counts = new Map<PatternTag, number>()
   for (const g of latest) {
     for (const [tag, n] of Object.entries(g.tags) as [PatternTag, number][]) {

@@ -1,12 +1,22 @@
-import type { Mistake } from '../../../core/types'
+import { router } from 'expo-router'
+import type { Exercise } from '../../../core/plan'
 
-// Drill queues are passed between screens in memory; route params would have to serialise whole positions.
-let queue: Mistake[] = []
-
-export function setDrillQueue(next: Mistake[]) {
-  queue = next
+export interface SessionSetup {
+  title: string
+  exercises: Exercise[]
+  /** Counts towards today's training. */
+  daily?: boolean
+  /** Ends with a link to chess.com. */
+  warmup?: boolean
 }
 
-export function takeDrillQueue(): Mistake[] {
-  return queue
+// Exercises are passed between screens in memory; route params would have to serialise whole positions.
+let current: SessionSetup | null = null
+
+export function startSession(setup: SessionSetup) {
+  if (!setup.exercises.length) return
+  current = setup
+  router.push('/session')
 }
+
+export const takeSession = () => current

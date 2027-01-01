@@ -1,17 +1,26 @@
 import { Chess } from 'chess.js'
+import { captureGain } from './threats'
 import type { Score } from './types'
 import { winChance } from './winprob'
 
-export type BotLevel = 'easy' | 'medium' | 'hard'
+export type BotLevel = 'gentle' | 'easy' | 'medium' | 'hard'
 
 /**
  * The bot never plays a random move. It asks the engine for its best few moves and picks
  * one that costs at most `window` of its winning chances, leaning towards the best one.
  */
-export const BOT_LEVELS: Record<BotLevel, { label: string; blurb: string; window: number; lines: number; depth: number }> = {
+export const BOT_LEVELS: Record<BotLevel, { label: string; blurb: string; window: number; lines: number; depth: number; greedy?: boolean }> = {
+  gentle: {
+    label: 'Gentle',
+    blurb: 'Leaves its own pieces unprotected, so look for them. It always takes yours if you leave one free.',
+    window: 0.6,
+    lines: 12,
+    depth: 6,
+    greedy: true,
+  },
   easy: {
     label: 'Easy',
-    blurb: 'Plays sensible moves but makes real mistakes, and now and then misses a free piece. When it does, you’ll be told.',
+    blurb: 'Sensible moves with some real mistakes. Now and then it misses a free piece, and you’ll be told.',
     window: 0.3,
     lines: 5,
     depth: 8,
@@ -38,15 +47,17 @@ export interface Candidate {
   score: Score
 }
 
-export function chooseBotMove(candidates: Candidate[], level: BotLevel, random = Math.random): string | undefined {
+export function chooseBotMove(candidates: Candidate[], level: BotLevel, random = Math.random, fen?: string): string | undefined {
   if (!candidates.length) return undefined
-  const { window } = BOT_LEVELS[level]
+  const { window, greedy } = BOT_LEVELS[level]
+  // A greedy bot never ignores a loose piece, so its play makes sense even when it's weak.
+  if (greedy && fen && capturedPiece(fen, candidates[0].move) && captureGain(fen, candidates[0].move) >= 2) return candidates[0].move
   const best = winChance(candidates[0].score)
   const options = candidates
     .map((c) => ({ move: c.move, drop: best - winChance(c.score) }))
     .filter((c) => c.drop <= window)
   // Weight 1 for the best move, falling off with how much a move gives away.
-  const weights = options.map((o) => 1 / (1 + o.drop * 25))
+  const weights = options.map((o) => 1 / (1 + o.drop * (greedy ? 3 : 25)))
   let roll = random() * weights.reduce((a, b) => a + b, 0)
   for (let i = 0; i < options.length; i++) {
     roll -= weights[i]

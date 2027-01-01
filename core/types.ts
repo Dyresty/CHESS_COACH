@@ -102,9 +102,23 @@ export interface Settings {
   /** Blunder guard in Second Chance, plus the before-you-move reminder. */
   safetyCheck: boolean
   newPerDay: number
-  botLevel?: 'easy' | 'medium' | 'hard'
+  botLevel?: 'gentle' | 'easy' | 'medium' | 'hard'
   /** Set once the How it works guide has been shown. */
   seenGuide?: boolean | number
+  /** Exercises per daily training. */
+  dailySize?: number
+  /** First-time explanations already shown, by name. */
+  seenTips?: Record<string, boolean>
+}
+
+/** An unfinished game against the bot. */
+export interface BotGame {
+  startFen: string
+  moves: string[]
+  userColor: Color
+  /** Shown above the board when the game started from one of your own positions. */
+  from?: string
+  startedAt: number
 }
 
 export interface State {
@@ -117,4 +131,20 @@ export interface State {
   library?: Record<string, ImportedGame>
   /** yyyy-mm-dd -> positions trained that day */
   activity?: Record<string, number>
+  /** Today's training: how many exercises are finished. */
+  daily?: { day: string; done: number }
+  /** How many puzzles you've worked through on each ladder. */
+  ladder?: Partial<Record<PuzzleTheme, number>>
+  botGame?: BotGame
+  /** Playing on from a position in one of your games. Kept apart so it never replaces an unfinished full game. */
+  practice?: BotGame
+  lastSync?: number
+}
+
+export type PuzzleTheme = 'mate1' | 'mate2' | 'free'
+
+export interface Puzzle {
+  fen: string
+  /** Your moves and the forced replies, in UCI, starting with yours. */
+  line: string[]
 }

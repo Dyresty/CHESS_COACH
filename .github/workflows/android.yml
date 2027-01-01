@@ -36,11 +36,14 @@ jobs:
       # Each build gets a higher versionCode so it installs over the previous one.
       - name: Set version
         run: |
-          VERSION="1.0.${{ github.run_number }}"
+          VERSION="2.0.${{ github.run_number }}"
           jq --arg v "$VERSION" --argjson c ${{ github.run_number }} '.expo.version = $v | .expo.android.versionCode = $c' app.json > app.tmp && mv app.tmp app.json
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - run: npx expo prebuild --platform android --no-install
+
+      # Saved games outgrow the storage library's 6 MB default after a few hundred reviews.
+      - run: printf "\nAsyncStorage_db_size_in_MB=64\n" >> android/gradle.properties
 
       # Release build signed with the template's standard debug key: fine for installing directly,
       # and the same key every time, so updates install over the old version without losing data.

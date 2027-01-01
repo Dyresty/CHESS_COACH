@@ -1,41 +1,46 @@
 import { Chess } from 'chess.js'
-import { router, useLocalSearchParams } from 'expo-router'
-import { useMemo, useState } from 'react'
+import { useLocalSearchParams } from 'expo-router'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Linking, Pressable, View } from 'react-native'
+import { explainBad, explainBest } from '../../../../core/explain'
 import { CLASS_INFO, MOVE_CLASSES, classCounts, type MoveClass } from '../../../../core/review'
+import { engine } from '../../engine/engine'
 import { allGames, reviewOne } from '../../lib/library'
+import { startPractice } from '../../lib/match'
 import { useStore } from '../../state/store'
 import { Board } from '../../ui/Board'
-import { Button, ClassBadge, ProgressBar, Row, Rule, T, useClassColor } from '../../ui/kit'
-import { Screen } from '../../ui/Screen'
+import { Button, Card, Chevron, Choice, ClassBadge, Heading, ProgressBar, Row, T, useClassColor } from '../../ui/kit'
+import { Screen, TopBar } from '../../ui/Screen'
 import { WinCurve } from '../../ui/WinCurve'
 import { radius, space, usePalette } from '../../ui/theme'
 
 /** Labels worth jumping to: the moments that decided the game. */
 const KEY: MoveClass[] = ['brilliant', 'great', 'miss', 'mistake', 'blunder']
+const BAD: MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder']
 const RESULT = { win: 'You won', loss: 'You lost', draw: 'Draw' } as const
+type View3 = 'played' | 'why' | 'better'
 
-/** Game Review: replay any game with every move labelled, and play on from any point. */
+/** Replay any game with every move labelled and explained, and play on from any point. */
 export default function GameReview() {
   const p = usePalette()
   const classColor = useClassColor()
-  const { id } = useLocalSearchParams<{ id: string }>()
+  const { id, start } = useLocalSearchParams<{ id: string; start?: string }>()
   const games = useStore((s) => s.games)
-  const summary = games[id]
   const library = useStore((s) => s.library)
+  const summary = games[id]
   const source = useMemo(() => allGames(games, library).find((g) => g.id === id), [id, library, games])
   const [ply, setPlyRaw] = useState(0)
-  /** Show the position before the move, with the better move drawn on it. */
-  const [showBest, setShowBest] = useState(false)
-  const setPly = (n: number) => {
-    setShowBest(false)
-    setPlyRaw(n)
-  }
+  const [view, setView] = useState<View3>('played')
+  const [replies, setReplies] = useState<Record<number, string>>({})
   const [graphWidth, setGraphWidth] = useState(0)
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const setPly = (n: number) => {
+    setView('played')
+    setPlyRaw(n)
+  }
 
-  const pgn = source?.pgn ?? summary?.pgn
+  const pgn = source?.pgn
   const history = useMemo(() => {
     if (!pgn) return []
     const c = new Chess()
@@ -48,7 +53,7 @@ export default function GameReview() {
   }, [pgn])
 
   const review = summary?.review
-  const color = summary?.userColor ?? source?.userColor ?? 'w'
+  const color = source?.userColor ?? 'w'
 
   async function analyse() {
     if (!source) return
@@ -57,65 +62,87 @@ export default function GameReview() {
     try {
       await reviewOne(source, setProgress)
     } catch (e) {
-      setError(`Couldn’t analyse this game: ${e instanceof Error ? e.message : String(e)}`)
+      setError(`Couldn’t check this game: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setProgress(null)
     }
   }
 
-  const back = (
-    <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
-      <T size={15} weight="medium" tone="soft">
-        Back
-      </T>
-    </Pressable>
-  )
+  // Coming straight from a finished bot game, the review starts by itself.
+  const began = useRef(false)
+  useEffect(() => {
+    if (start !== '1' || review || began.current || !source) return
+    began.current = true
+    void analyse()
+  })
 
-  if (!source && !summary) return <Screen>{back}</Screen>
-  const opponent = source?.opponent ?? summary!.opponent
-  const result = source?.result ?? summary!.result
+  const last = ply > 0 ? history[ply - 1] : null
+  const current = ply > 0 ? review?.moves[ply - 1] : undefined
+  const bad = !!current && BAD.includes(current.cls)
+
+  // What the other side should have answered, which is what makes a bad move bad.
+  useEffect(() => {
+    if (!bad || !last || replies[ply]) return
+    let live = true
+    if (new Chess(last.after).isGameOver()) return
+    void engine.evaluate(last.after).then((r) => live && setReplies((m) => ({ ...m, [ply]: r.bestmove })))
+    return () => {
+      live = false
+    }
+  }, [bad, last, ply, replies])
+
+  if (!source) return <Screen top={<TopBar />}>{<T tone="soft">This game isn’t on your phone any more.</T>}</Screen>
+  const top = (
+    <TopBar
+      title={`${RESULT[source.result]} against ${source.opponent}`}
+      right={
+        source.url ? (
+          <Pressable onPress={() => void Linking.openURL(source.url)} hitSlop={12} accessibilityRole="link">
+            <T size={14} weight="bold" tone="brand">
+              chess.com
+            </T>
+          </Pressable>
+        ) : null
+      }
+    />
+  )
 
   if (!review || !history.length) {
     return (
-      <Screen>
-        {back}
-        <View style={{ gap: space.xs }}>
-          <T size={13} weight="medium" tone="soft">
-            {RESULT[result]} · vs {opponent}
-          </T>
-          <T size={28} weight="display">
-            Review this game
-          </T>
-        </View>
-        {history.length > 0 && <Board fen={history.at(-1)!.after} orientation={color} disabled />}
-        <T tone="soft">
-          Stockfish will check every move, yours and your opponent’s, and label each one from Brilliant to Blunder. It runs on your phone and takes about half a minute.
-        </T>
-        {progress !== null ? (
-          <View style={{ gap: space.xs }}>
-            <ProgressBar value={progress} />
-            <T size={13} tone="soft">
-              Checking move {Math.max(1, Math.round(progress * history.length))} of {history.length}
-            </T>
-          </View>
-        ) : (
-          <Button label="Review game" onPress={() => void analyse()} disabled={!source} />
-        )}
-        {error && <T tone="blunder">{error}</T>}
+      <Screen
+        top={top}
+        footer={
+          history.length === 0 ? (
+            <T>This game has no moves to review.</T>
+          ) : progress !== null ? (
+            <>
+              <T weight="bold">
+                Checking move {Math.max(1, Math.ceil((progress * history.length) / 2))} of {Math.ceil(history.length / 2)}
+              </T>
+              <ProgressBar value={progress} height={10} />
+            </>
+          ) : (
+            <>
+              <T size={15}>Every move gets a rating, yours and theirs. It takes about half a minute.</T>
+              {error && <T tone="blunder">{error}</T>}
+              <Button label="Review this game" onPress={() => void analyse()} />
+            </>
+          )
+        }
+      >
+        {history.length > 0 && <Board fen={progress !== null ? history[Math.min(history.length - 1, Math.floor(progress * history.length))].after : history.at(-1)!.after} orientation={color} disabled />}
       </Screen>
     )
   }
 
-  const fen = ply === 0 ? history[0].before : history[ply - 1].after
-  const last = ply > 0 ? history[ply - 1] : null
-  const current = ply > 0 ? review.moves[ply - 1] : null
+  const opp = color === 'w' ? 'b' : 'w'
+  const fen = last ? last.after : history[0].before
   const mine = last?.color === color
-  const counts = { you: classCounts(history, review.moves, color), them: classCounts(history, review.moves, color === 'w' ? 'b' : 'w') }
+  const reply = replies[ply]
+  const counts = { you: classCounts(history, review.moves, color), them: classCounts(history, review.moves, opp) }
   const keyMoments = review.moves.map((m, i) => ({ ply: i + 1, m })).filter(({ m }) => KEY.includes(m.cls))
   const nextKey = keyMoments.find((k) => k.ply > ply)
-  const marks = keyMoments.map(({ ply: at, m }) => ({ ply: at, color: classColor(m.cls) }))
-  const turnIsYours = new Chess(fen).turn() === color
-  const opp = color === 'w' ? 'b' : 'w'
+  const yours = keyMoments.filter((k) => history[k.ply - 1].color === color && BAD.includes(k.m.cls)).length
 
   const jumpTo = (cls: MoveClass, who: 'w' | 'b') => {
     const hits = review.moves.map((m, i) => ({ m, i })).filter(({ m, i }) => m.cls === cls && history[i].color === who)
@@ -123,159 +150,181 @@ export default function GameReview() {
     if (next) setPly(next.i + 1)
   }
 
-  return (
-    <Screen>
-      <Row style={{ justifyContent: 'space-between' }}>
-        {back}
-        {source?.url ? (
-          <Pressable onPress={() => void Linking.openURL(source.url)} hitSlop={12} accessibilityRole="link">
-            <T size={15} weight="medium" tone="soft">
-              chess.com ↗
-            </T>
-          </Pressable>
-        ) : null}
-      </Row>
+  let text = ''
+  if (current && last) {
+    if (view === 'better' && current.bestUci) text = explainBest(last.before, current.bestUci) ?? `${current.best} keeps the position healthier.`
+    else if (bad) text = reply ? explainBad(last.before, last.lan, reply, mine) : CLASS_INFO[current.cls].meaning
+    else text = CLASS_INFO[current.cls].meaning
+  }
 
-      <Row style={{ justifyContent: 'space-between' }}>
-        <T weight="medium">{opponent}</T>
-        <T size={14} tone="soft">
-          Accuracy {review.accuracy[opp].toFixed(1)}
-        </T>
-      </Row>
+  return (
+    <Screen
+      top={top}
+      footer={
+        <Row>
+          <Step label="Previous move" back disabled={ply === 0} onPress={() => setPly(ply - 1)} />
+          <Step label="Next move" disabled={ply === history.length} onPress={() => setPly(ply + 1)} />
+          <Button
+            label={nextKey ? 'Next key moment' : ply === history.length ? 'Back to start' : 'Go to the end'}
+            onPress={() => setPly(nextKey ? nextKey.ply : ply === history.length ? 0 : history.length)}
+            style={{ flex: 1, paddingHorizontal: space.s }}
+          />
+        </Row>
+      }
+    >
       <Board
-        fen={showBest && last ? last.before : fen}
+        fen={view === 'better' && last ? last.before : fen}
         orientation={color}
         disabled
-        highlight={last && !showBest ? [last.from, last.to] : []}
+        highlight={last && view !== 'better' ? [last.from, last.to] : []}
+        badge={last && current && view !== 'better' ? { square: last.to, cls: current.cls } : undefined}
         arrows={
-          showBest && current?.bestUci
-            ? [
-                { from: last!.from, to: last!.to, color: classColor(current.cls) },
-                { from: current.bestUci.slice(0, 2), to: current.bestUci.slice(2, 4), color: p.good },
-              ]
-            : []
+          view === 'better' && current?.bestUci
+            ? [{ from: current.bestUci.slice(0, 2), to: current.bestUci.slice(2, 4), color: p.good }]
+            : view === 'why' && reply
+              ? [{ from: reply.slice(0, 2), to: reply.slice(2, 4), color: p.blunder }]
+              : []
         }
       />
-      <Row style={{ justifyContent: 'space-between' }}>
-        <T weight="medium">You</T>
-        <T size={14} tone="soft">
-          Accuracy {review.accuracy[color].toFixed(1)}
-        </T>
-      </Row>
 
-      {/* What just happened, in one sentence. */}
-      <View style={{ minHeight: 96, gap: space.xs, padding: space.m, borderRadius: radius, borderWidth: 1, borderColor: current ? classColor(current.cls) : p.rule }}>
-        {current && last ? (
-          <>
-            <Row>
-              <ClassBadge cls={current.cls} size={26} />
-              <T size={20} weight="display" style={{ flex: 1 }}>
-                {mine ? 'You' : opponent} played {last.san}: {CLASS_INFO[current.cls].label}
-              </T>
-            </Row>
-            <T size={15} tone="soft">
-              {CLASS_INFO[current.cls].meaning}
-              {current.best ? ` Better was ${current.best}.` : ''}
+      {current && last ? (
+        <View style={{ gap: space.m, minHeight: 150 }}>
+          <View style={{ gap: space.xs }}>
+            <T size={24} weight="display" style={{ color: classColor(current.cls) }}>
+              {mine ? 'You' : 'They'} played {last.san}: {CLASS_INFO[current.cls].label.toLowerCase()}
             </T>
-            {current.best && (
-              <Button
-                kind="quiet"
-                label={showBest ? 'Back to the game' : `Show ${current.best} on the board`}
-                onPress={() => setShowBest(!showBest)}
-              />
-            )}
-          </>
-        ) : (
-          <>
-            <T size={20} weight="display">
-              {RESULT[result]} vs {opponent}
-            </T>
-            <T size={15} tone="soft">
-              Step through with the arrows, or jump straight to the moves that decided the game.
-            </T>
-          </>
-        )}
-      </View>
+            <T>{text}</T>
+          </View>
+          {bad && current.best && (
+            <Choice
+              value={view}
+              options={[
+                ['played', 'The move'],
+                ['why', 'Why it’s bad'],
+                ['better', `Better: ${current.best}`],
+              ]}
+              onChange={setView}
+            />
+          )}
+        </View>
+      ) : (
+        <View style={{ gap: space.m, minHeight: 150 }}>
+          <Row style={{ gap: space.l }}>
+            <Accuracy label="Your accuracy" value={review.accuracy[color]} strong />
+            <Accuracy label="Theirs" value={review.accuracy[opp]} />
+          </Row>
+          <T>
+            {keyMoments.length
+              ? `${keyMoments.length} key moment${keyMoments.length === 1 ? '' : 's'} in this game${yours ? `, ${yours} of them your own mistakes` : ''}. Step through them with the blue button.`
+              : 'No big swings in this game. Step through it with the arrows.'}
+          </T>
+        </View>
+      )}
 
-      <Row style={{ gap: space.s }}>
-        <Button kind="secondary" label="«" onPress={() => setPly(0)} disabled={ply === 0} style={{ flex: 1, paddingHorizontal: 0 }} />
-        <Button kind="secondary" label="‹" onPress={() => setPly(Math.max(0, ply - 1))} disabled={ply === 0} style={{ flex: 1, paddingHorizontal: 0 }} />
-        <Button kind="secondary" label="›" onPress={() => setPly(Math.min(history.length, ply + 1))} disabled={ply === history.length} style={{ flex: 1, paddingHorizontal: 0 }} />
-        <Button kind="secondary" label="»" onPress={() => setPly(history.length)} disabled={ply === history.length} style={{ flex: 1, paddingHorizontal: 0 }} />
-      </Row>
-      <Button kind="secondary" label={nextKey ? `Next key moment: move ${Math.ceil(nextKey.ply / 2)}` : 'No more key moments'} disabled={!nextKey} onPress={() => nextKey && setPly(nextKey.ply)} />
       <Button
-        label={turnIsYours ? 'Play on from here' : 'Play on from here (bot moves first)'}
-        onPress={() => router.push({ pathname: '/play', params: { game: id, ply: String(ply) } })}
+        kind="secondary"
+        label="Play on from here against the bot"
         disabled={new Chess(fen).isGameOver()}
+        onPress={() => startPractice({ startFen: view === 'better' && last ? last.before : fen, userColor: color, from: `Your game, from move ${Math.floor(ply / 2) + 1}` })}
       />
 
       <View onLayout={(e) => setGraphWidth(e.nativeEvent.layout.width)} style={{ gap: space.xs }}>
-        <WinCurve curve={summary?.curve ?? []} width={graphWidth} marks={marks} cursor={ply} />
-        <T size={12} tone="soft">
-          Your winning chances move by move. Up is good for you. Dots are the key moments.
+        <WinCurve curve={summary.curve ?? []} width={graphWidth} marks={keyMoments.map(({ ply: at, m }) => ({ ply: at, color: classColor(m.cls) }))} cursor={ply} />
+        <T size={14} tone="soft">
+          Your chances of winning. Higher is better for you, and dots are key moments.
         </T>
       </View>
 
-      <View style={{ gap: space.xs }}>
-        <Rule style={{ marginBottom: space.s }} />
-        <Row style={{ justifyContent: 'space-between' }}>
-          <T size={13} weight="medium" tone="soft" style={{ flex: 1 }}>
-            Every move, rated
-          </T>
-          <T size={13} weight="medium" tone="soft" style={{ width: 56, textAlign: 'center' }}>
+      <Card style={{ gap: 2 }}>
+        <Row>
+          <View style={{ flex: 1 }}>
+            <Heading>All moves, rated</Heading>
+          </View>
+          <T size={14} weight="bold" style={{ width: 48, textAlign: 'center' }}>
             You
           </T>
-          <T size={13} weight="medium" tone="soft" style={{ width: 56, textAlign: 'center' }} numberOfLines={1}>
+          <T size={14} weight="bold" tone="soft" style={{ width: 48, textAlign: 'center' }}>
             Them
           </T>
         </Row>
-        {MOVE_CLASSES.map((cls) => (
-          <Row key={cls} style={{ justifyContent: 'space-between', paddingVertical: 2 }}>
+        {MOVE_CLASSES.filter((cls) => counts.you[cls] || counts.them[cls]).map((cls) => (
+          <Row key={cls}>
             <Row style={{ flex: 1 }}>
-              <ClassBadge cls={cls} />
-              <T size={15}>{CLASS_INFO[cls].label}</T>
+              <ClassBadge cls={cls} size={22} />
+              <T>{CLASS_INFO[cls].label}</T>
             </Row>
             {(['you', 'them'] as const).map((who) => {
               const n = counts[who][cls] ?? 0
               return (
-                <Pressable key={who} disabled={!n} onPress={() => jumpTo(cls, who === 'you' ? color : opp)} style={{ width: 56, alignItems: 'center' }} accessibilityRole="button">
-                  <T size={16} weight={n ? 'bold' : 'text'} tone={n ? 'ink' : 'soft'} style={n ? { color: classColor(cls) } : undefined}>
-                    {n || '·'}
+                <Pressable
+                  key={who}
+                  disabled={!n}
+                  onPress={() => jumpTo(cls, who === 'you' ? color : opp)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${who === 'you' ? 'Your' : 'Their'} ${CLASS_INFO[cls].label}: ${n}`}
+                  style={{ width: 48, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <T size={20} weight="display" style={{ color: n ? classColor(cls) : p.rule }}>
+                    {n}
                   </T>
                 </Pressable>
               )
             })}
           </Row>
         ))}
-        <T size={12} tone="soft">
-          Tap a number to jump to that move. Labels come from Stockfish on your phone, so a few may differ from chess.com’s.
+        <T size={14} tone="soft">
+          Tap a number to jump to that move.
         </T>
-      </View>
+      </Card>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        <Rule style={{ width: '100%', marginBottom: space.s }} />
         {history.map((m, i) => {
           const cls = review.moves[i]?.cls
           const active = ply === i + 1
-          const notable = cls && cls !== 'good' && cls !== 'excellent' && cls !== 'book' && cls !== 'best' && cls !== 'forced'
           return (
             <Pressable
               key={i}
               onPress={() => setPly(i + 1)}
-              style={{ width: '50%', paddingVertical: 5, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius, backgroundColor: active ? p.goodWash : 'transparent' }}
+              accessibilityRole="button"
+              style={{ width: '50%', minHeight: 40, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: radius, backgroundColor: active ? p.brandWash : 'transparent' }}
             >
-              <T size={14} tone="soft" style={{ width: 28, fontVariant: ['tabular-nums'] }}>
+              <T size={14} tone="soft" style={{ width: 26 }}>
                 {i % 2 === 0 ? `${i / 2 + 1}.` : ''}
               </T>
-              {cls && <ClassBadge cls={cls} size={notable ? 18 : 12} />}
-              <T size={15} weight={active ? 'bold' : 'text'}>
-                {m.san}
-              </T>
+              <T weight={active ? 'bold' : 'medium'}>{m.san}</T>
+              {cls && KEY.includes(cls) && <ClassBadge cls={cls} size={20} />}
             </Pressable>
           )
         })}
       </View>
     </Screen>
+  )
+}
+
+function Accuracy({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
+  return (
+    <View>
+      <T size={44} weight="display" tone={strong ? 'brand' : 'soft'}>
+        {value.toFixed(0)}%
+      </T>
+      <T size={14} tone="soft">
+        {label}
+      </T>
+    </View>
+  )
+}
+
+function Step({ label, back, disabled, onPress }: { label: string; back?: boolean; disabled: boolean; onPress: () => void }) {
+  const p = usePalette()
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => ({ width: 60, height: 52, borderRadius: radius, borderWidth: 1.5, borderColor: p.rule, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.35 : pressed ? 0.6 : 1 })}
+    >
+      <Chevron back={back} color={p.ink} />
+    </Pressable>
   )
 }

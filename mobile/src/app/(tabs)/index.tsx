@@ -1,178 +1,151 @@
-import { router } from 'expo-router'
-import { useEffect, useMemo, useState } from 'react'
-import { Pressable, TextInput, View } from 'react-native'
+import { router, useFocusEffect } from 'expo-router'
+import { setStatusBarStyle } from 'expo-status-bar'
+import { useCallback, useMemo } from 'react'
+import { ScrollView, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { PATTERNS } from '../../../../core/patterns'
-import { buildSafetyQuiz, buildSession, weaknessRanking } from '../../../../core/session'
+import { asFixes, buildDaily, buildPuzzles, buildSafe, buildThreats, dailyPlan, ladderLevel, ratedGames } from '../../../../core/plan'
+import { weaknessRanking } from '../../../../core/session'
 import { streak } from '../../../../core/state'
-import { ImportPanel } from '../../components/ImportPanel'
-import { setDrillQueue } from '../../lib/handoff'
-import { setState, useStore } from '../../state/store'
-import { Board } from '../../ui/Board'
-import { Button, Mark, Row, Rule, T, Title } from '../../ui/kit'
-import { Screen } from '../../ui/Screen'
-import { font, radius, space, usePalette } from '../../ui/theme'
+import type { State } from '../../../../core/types'
+import { SyncStrip } from '../../components/SyncStrip'
+import { markTip } from '../../lib/grade'
+import { startSession } from '../../lib/handoff'
+import { getState, useStore } from '../../state/store'
+import { BoardList, Button, Card, Heading, ICON, IconButton, ProgressBar, Row, T } from '../../ui/kit'
+import { Piece } from '../../ui/Piece'
+import { space, usePalette } from '../../ui/theme'
 
-// Bump when the guide gets a new page, so everyone sees it once.
-const GUIDE_VERSION = 2
-
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-
-export default function Today() {
+export default function Train() {
   const p = usePalette()
+  const insets = useSafeAreaInsets()
   const state = useStore((s) => s)
-  const { games, settings } = state
-  const [name, setName] = useState('')
-  const [opened] = useState(() => new Date())
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle('light')
+      return () => setStatusBarStyle('auto')
+    }, []),
+  )
 
-  const session = useMemo(() => buildSession(state), [state])
-  const focus = useMemo(() => weaknessRanking(Object.values(games))[0], [games])
-  const quizSize = useMemo(() => buildSafetyQuiz(state).length, [state])
+  const plan = useMemo(() => dailyPlan(state), [state])
+  const focus = useMemo(() => weaknessRanking(Object.values(state.games))[0], [state.games])
+  const games = useMemo(() => ratedGames(state).length, [state])
   const days = streak(state.activity)
-  const gameCount = Object.keys(games).length
-  const next = session[0]
-  // People who set up before the guide existed see it once.
-  useEffect(() => {
-    if (!settings.username || settings.seenGuide === GUIDE_VERSION) return
-    setState((s) => ({ ...s, settings: { ...s.settings, seenGuide: GUIDE_VERSION } }))
-    router.push('/guide')
-  }, [settings.username, settings.seenGuide])
-  const kicker = `${DAYS[opened.getDay()]}${days ? ` · ${days} day streak` : ''}`
+  const finished = plan.left === 0
+  const unsafe = useMemo(() => Object.values(state.mistakes).filter((m) => m.tag === 'hung-piece' || m.tag === 'missed-threat').length, [state.mistakes])
 
-  if (!settings.username) {
-    return (
-      <Screen>
-        <Title kicker="Chess Coach">Your games are the lessons.</Title>
-        <T tone="soft">
-          Every mistake you make on chess.com becomes a position you practise here, until you stop making it. Start with your username.
-        </T>
-        <View style={{ gap: space.s }}>
-          <T size={14} weight="medium">
-            chess.com username
-          </T>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            autoCapitalize="none"
-            autoCorrect={false}
-            placeholder="e.g. magnuscarlsen"
-            placeholderTextColor={p.inkSoft}
-            style={{ borderWidth: 1.5, borderColor: p.ink, borderRadius: radius, padding: space.m, fontFamily: font.text, fontSize: 17, color: p.ink }}
-          />
-          <Button label="Continue" disabled={!name.trim()} onPress={() => {
-              setState((s) => ({ ...s, settings: { ...s.settings, username: name.trim(), seenGuide: GUIDE_VERSION } }))
-              router.push('/guide')
-            }} />
-        </View>
-      </Screen>
-    )
+  const parts = [
+    [plan.parts.threat, 'Spot the threat'],
+    [plan.parts.fix, 'Fix your own mistakes'],
+    [plan.parts.free, 'Win a free piece'],
+    [plan.parts.mate, 'Give checkmate'],
+  ].filter(([n]) => n) as [number, string][]
+
+  function practiseFocus() {
+    const list = Object.values(getState().mistakes)
+      .filter((m) => m.tag === focus.tag)
+      .sort((a, b) => +new Date(a.card.due) - +new Date(b.card.due))
+    startSession({ title: PATTERNS[focus.tag].label, exercises: asFixes(list.slice(0, 8)) })
   }
 
   return (
-    <Screen>
-      <Row style={{ justifyContent: 'space-between', marginBottom: -space.m }}>
-        <T size={13} weight="medium" tone="soft">
-          {kicker}
-        </T>
-        <Row style={{ gap: space.l }}>
-          <Pressable onPress={() => router.push('/guide')} hitSlop={12} accessibilityRole="button">
-            <T size={14} weight="medium" tone="soft">
-              Guide
-            </T>
-          </Pressable>
-          <Pressable onPress={() => router.push('/settings')} hitSlop={12} accessibilityRole="button">
-            <T size={14} weight="medium" tone="soft">
-              Settings
-            </T>
-          </Pressable>
-        </Row>
-      </Row>
-      <Title>{session.length ? `${session.length} position${session.length === 1 ? '' : 's'} to train` : gameCount ? 'All caught up' : 'Let’s read your games'}</Title>
-
-      {next ? (
-        <View style={{ gap: space.m }}>
-          <T tone="soft" style={{ marginTop: -space.m }}>
-            Moments from your own games where you went wrong. Find the better move.
-          </T>
-          <Board fen={next.fen} orientation={next.userColor} disabled coordinates={false} highlight={next.lastMove ? [next.lastMove.slice(0, 2), next.lastMove.slice(2, 4)] : []} />
-          <Row>
-            <T size={15} tone="soft">
-              First up: move {next.moveNumber}, where you played {next.played}
-            </T>
-            <Mark kind={next.severity} size={16} />
-          </Row>
-          <Button
-            label={`Train ${session.length} position${session.length === 1 ? '' : 's'}`}
-            onPress={() => {
-              setDrillQueue(session)
-              router.push('/drill')
-            }}
-          />
+    <ScrollView style={{ flex: 1, backgroundColor: p.ground }} contentContainerStyle={{ paddingBottom: space.xl }}>
+      <View style={{ backgroundColor: p.brand, paddingTop: insets.top + space.s, paddingHorizontal: space.l, paddingBottom: space.l, overflow: 'hidden' }}>
+        <View pointerEvents="none" style={{ position: 'absolute', right: -52, top: insets.top + 34, opacity: 0.95 }}>
+          <Piece code="wN" size={210} />
         </View>
-      ) : (
-        <View style={{ gap: space.m }}>
-          {gameCount ? (
-            <T tone="soft">Nothing is due. Play a game on chess.com, then import it here and tomorrow’s positions will be waiting.</T>
+        <Row style={{ justifyContent: 'space-between', marginRight: -8 }}>
+          <T size={15} weight="medium" tone="onBrandSoft">
+            {days > 0 ? `${days} day${days === 1 ? '' : 's'} in a row` : 'Chess Coach'}
+          </T>
+          <IconButton label="Settings" path={ICON.sliders} color={p.onBrand} onPress={() => router.push('/settings')} />
+        </Row>
+        <View style={{ gap: space.m, marginTop: space.s }}>
+          <T size={46} weight="display" tone="onBrand" style={{ maxWidth: 220 }}>
+            {finished ? 'Done for today' : 'Today’s training'}
+          </T>
+          {finished ? (
+            <T tone="onBrandSoft" style={{ maxWidth: 200 }}>
+              All {plan.size} finished. A game on chess.com is the best next step.
+            </T>
           ) : (
-            <View style={{ gap: space.s }}>
-              {[
-                `We download your last 10 ${settings.timeClass === 'all' ? '' : settings.timeClass + ' '}games from chess.com.`,
-                'Stockfish checks every move you made and finds your mistakes.',
-                'Each day you fix a few of them here, until you stop making them.',
-              ].map((line, i) => (
-                <Row key={line} style={{ alignItems: 'flex-start' }}>
-                  <T size={20} weight="display" tone="good" style={{ width: 22 }}>
-                    {i + 1}
+            <View style={{ gap: 2, minHeight: 84 }}>
+              {parts.map(([n, label]) => (
+                <Row key={label} style={{ gap: 10 }}>
+                  <T size={24} weight="display" style={{ color: p.accent, width: 22 }}>
+                    {n}
                   </T>
-                  <T style={{ flex: 1 }}>{line}</T>
+                  <T size={16} weight="medium" tone="onBrand">
+                    {label}
+                  </T>
                 </Row>
               ))}
             </View>
           )}
-          <ImportPanel kind={gameCount ? 'secondary' : 'primary'} autoStart={!gameCount} />
+          {plan.done > 0 && !finished && <ProgressBar value={plan.done / plan.size} color={p.accent} track="rgba(255,255,255,0.25)" />}
+          {finished ? (
+            <Button kind="accent" label="Keep training" onPress={() => startSession({ title: 'Extra training', exercises: buildDaily({ ...getState(), daily: undefined } as State) })} />
+          ) : (
+            <Button
+              kind="accent"
+              label={plan.done ? `Continue, ${plan.left} left` : `Start, about ${Math.max(2, Math.round(plan.left / 2))} minutes`}
+              onPress={() => startSession({ title: 'Today’s training', exercises: buildDaily(getState()), daily: true })}
+            />
+          )}
         </View>
-      )}
+      </View>
 
-      {quizSize >= 4 && (
-        <Pressable onPress={() => router.push('/quiz')} accessibilityRole="button" style={{ gap: 2 }}>
-          <Rule style={{ marginBottom: space.m }} />
-          <T weight="bold">Safe or not? ›</T>
-          <T size={15} tone="soft">
-            {quizSize} quick yes-or-no calls on real moves from your games. Trains the check you skip when you rush.
-          </T>
-        </Pressable>
-      )}
+      <View style={{ paddingHorizontal: space.m + 4, paddingTop: space.m + 4, gap: space.l }}>
+        <SyncStrip />
 
-      {gameCount > 0 && (
-        <Pressable onPress={() => router.push('/games')} accessibilityRole="button" style={{ gap: 2 }}>
-          <Rule style={{ marginBottom: space.m }} />
-          <T weight="bold">Review your games ›</T>
-          <T size={15} tone="soft">
-            Every move of your chess.com games rated from Brilliant to Blunder. Play on from any point.
-          </T>
-        </Pressable>
-      )}
+        {state.settings.username && !state.settings.seenTips?.v2 ? (
+          <Card>
+            <Heading>The app has a new shape</Heading>
+            <T size={15}>
+              Everything you need each day is now behind the yellow button. Play has full games against the bot. Your mistakes moved to Progress. Your games and history are all still here.
+            </T>
+            <Row style={{ gap: space.s }}>
+              <Button kind="secondary" label="Got it" onPress={() => markTip('v2')} />
+              <Button kind="quiet" label="How it works" onPress={() => router.push('/help')} />
+            </Row>
+          </Card>
+        ) : null}
 
-      {focus && (
-        <View style={{ gap: space.xs }}>
-          <Rule style={{ marginBottom: space.m }} />
-          <T size={13} weight="medium" tone="soft">
-            This week’s focus
-          </T>
-          <T size={22} weight="display">
-            {PATTERNS[focus.tag].label}
-          </T>
-          <T size={15} tone="soft">
-            {focus.count === 1 ? 'Once' : `${focus.count} times`} in your last {Math.min(gameCount, 20)} games. {PATTERNS[focus.tag].habit}
-          </T>
+        {focus && games >= 3 && (
+          <Card>
+            <T size={14} weight="medium" tone="soft">
+              Your most common mistake
+            </T>
+            <Heading>{PATTERNS[focus.tag].label}</Heading>
+            <T size={15}>
+              {focus.count === 1 ? 'Once' : `${focus.count} times`} in your last {Math.min(games, 20)} game{games === 1 ? '' : 's'}. {PATTERNS[focus.tag].habit}
+            </T>
+            <Button kind="secondary" label="Practise only these" onPress={practiseFocus} style={{ marginTop: space.xs }} />
+          </Card>
+        )}
+
+        <View style={{ gap: space.m }}>
+          <Heading>Practise one skill</Heading>
+          <BoardList
+            items={[
+              { key: 'threat', piece: 'bQ', title: 'Spot the threat', text: 'See what their last move attacks', onPress: () => startSession({ title: 'Spot the threat', exercises: buildThreats(getState(), 8) }) },
+              ...(unsafe >= 2
+                ? [{ key: 'safe', piece: 'wN', title: 'Safe or not?', text: 'Judge moves from your own games', onPress: () => startSession({ title: 'Safe or not?', exercises: buildSafe(getState(), 10) }) }]
+                : []),
+              { key: 'free', piece: 'bR', title: 'Win a free piece', text: level(state, 'free'), onPress: () => startSession({ title: 'Win a free piece', exercises: buildPuzzles(getState(), 'free', 8) }) },
+              { key: 'mate1', piece: 'wQ', title: 'Checkmate in one', text: level(state, 'mate1'), onPress: () => startSession({ title: 'Checkmate in one', exercises: buildPuzzles(getState(), 'mate1', 8) }) },
+              { key: 'mate2', piece: 'bK', title: 'Checkmate in two', text: level(state, 'mate2'), onPress: () => startSession({ title: 'Checkmate in two', exercises: buildPuzzles(getState(), 'mate2', 5) }) },
+            ]}
+          />
         </View>
-      )}
 
-      {next && gameCount > 0 && (
-        <View style={{ gap: space.s }}>
-          <Rule style={{ marginBottom: space.s }} />
-          <ImportPanel />
-        </View>
-      )}
-    </Screen>
+        <Button kind="quiet" label="How the app works" onPress={() => router.push('/help')} />
+      </View>
+    </ScrollView>
   )
+}
+
+function level(state: State, theme: 'mate1' | 'mate2' | 'free') {
+  const l = ladderLevel(state, theme)
+  return `Level ${l.level} of ${l.levels}`
 }

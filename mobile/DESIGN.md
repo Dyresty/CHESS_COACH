@@ -1,56 +1,33 @@
 # Chess Coach design notes
 
-The app should feel like a coach's notebook next to a wooden board, not like a generic dashboard.
-These are the rules the screens follow, and the defaults they deliberately avoid.
+For a beginner on a phone, often with two minutes to spare. Every screen answers "what do I do now?" without reading a paragraph.
 
-## Direction
+## Rules
 
-- **Material:** warm paper, ink and walnut. Backgrounds are tinted paper, never pure white or black.
-- **Voice:** a coach talking to one player about their games. Specific numbers and moves, never "Welcome back!".
-- **Chess-native marks instead of generic icons:** `??` for a blunder, `?` for a mistake, `!` for a good find,
-  piece silhouettes in the tab bar. No thin-line icon set, no emoji.
+- **One next step.** Each screen has one filled button. In exercises and games it sits at the bottom, in reach of the thumb, and never scrolls away.
+- **Show it on the board first.** Arrows, yellow squares and frames carry the meaning; words support them. Red arrow: what went wrong. Green arrow: the better move. Yellow: the last move, or a hint.
+- **Plain sentences.** "Your knight isn't safe on d5", not "hanging piece" or an evaluation number. Never notation alone.
+- **Explain at the moment of use.** Each exercise introduces itself once, over a real position. There is no long tutorial; How the app works is there for anyone who wants it.
+- **Never guess what the bot did.** If it behaves oddly (misses a piece), say so.
 
-## Type
+## Look
 
-| Role | Face | Use |
-| --- | --- | --- |
-| Display | Fraunces SemiBold | Screen titles, big numbers, annotation marks |
-| Text | IBM Plex Sans 400 / 500 / 600 | Everything else |
+Flat blocks like a printed tournament poster: cobalt, a cool off-white and one signal yellow, with large pieces.
 
-Inter and Roboto are avoided on purpose: they read as "nobody picked a font". Moves (`Nxe5`) are set in the text face
-with tabular figures so move lists line up like a scoresheet.
+- Cobalt is the brand colour because green and red already mean good and bad moves. Don't use green or red for anything else.
+- Yellow is for the one button on a blue area, hints, the last move and trained days.
+- Lists of skills and bots use a strip of alternating board squares down the left edge, each holding a piece.
+- No gradients, shadows, emoji or stock icon sets.
 
-## Colour
+| Role | Face |
+| --- | --- |
+| Titles and big numbers | Barlow Condensed Bold |
+| Everything else | Barlow 400, 500, 700 |
 
-| Token | Light | Dark | Meaning |
-| --- | --- | --- | --- |
-| `paper` | #F2ECE1 | #171411 | background |
-| `sheet` | #FAF6EE | #211D18 | raised surface (used sparingly) |
-| `ink` | #1F1A15 | #EEE6D8 | text |
-| `inkSoft` | #6A6054 | #A99E8F | secondary text |
-| `rule` | #DCD1BF | #3A332B | hairlines |
-| `walnutLight` / `walnutDark` | #E8D6B5 / #A97C50 | #C9B08A / #7D5A38 | board squares |
-| `blunder` | #A8392A | #E07A68 | `??`, losses |
-| `mistake` | #A86B12 | #DDA24A | `?` |
-| `good` | #2F6A4C | #7FC29B | `!`, wins, primary action |
+Condensed titles let a full sentence fit on one or two lines of a phone. Body text is 16, supporting text 14 or 15, nothing below 12.
 
-One accent at a time: green for the primary action, red only for real blunders. No gradients, no purple, no glow.
-
-## Layout
-
-- Left-aligned, single column. Each screen has **one** dominant element and **one** primary button.
-  Today's dominant element is the next real position you'll train, not a stat card.
-- Hairline rules and spacing separate groups. Cards only where something is a distinct object (a drill result).
-- Spacing rhythm: 4 / 8 / 12 / 20 / 32. Tight inside a group, wide between groups.
-- Radius 6 for buttons and the board. No pills except tiny status tags.
-- Empty states say exactly what to do next ("Import your last 10 rapid games").
+Colours, including dark mode, are in `src/ui/theme.ts`. Spacing is 4 / 8 / 12 / 20 / 32. Corners are 10 on buttons and cards, 4 on the board.
 
 ## Motion and feedback
 
-- Short ease-out only, no bounce. Haptic tick on a correct answer, a heavier one on a wrong answer.
-
-## Sources
-
-- [Anti-patterns that make interfaces look generated](https://mintlify.wiki/pbakaus/impeccable/concepts/anti-patterns)
-- [Why SaaS UI looks AI-generated](https://www.saasui.design/blog/saas-ui-looks-ai-generated)
-- [AI slop design tells](https://www.925studios.co/blog/ai-slop-design-tells)
+Pieces slide in 170 ms. A dragged piece is enlarged and rides above the finger. Light tick on a move, a distinct buzz for right and wrong. Nothing else moves.

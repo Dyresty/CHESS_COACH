@@ -5,7 +5,7 @@ const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
 
 export const PATTERNS: Record<PatternTag, { label: string; why: string; habit: string }> = {
   'hung-piece': {
-    label: 'Hung a piece',
+    label: 'Gave away a piece',
     why: 'This move left a piece where your opponent could take it.',
     habit: 'Before you let go of a piece, ask: can it be taken on its new square, and is it defended?',
   },
@@ -30,7 +30,7 @@ export const PATTERNS: Record<PatternTag, { label: string; why: string; habit: s
     habit: 'Ask: which checks does my opponent have after my move?',
   },
   other: {
-    label: 'Better move missed',
+    label: 'Other mistakes',
     why: 'There was a clearly stronger move here.',
     habit: 'Compare two or three candidate moves before choosing.',
   },

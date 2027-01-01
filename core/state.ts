@@ -26,3 +26,6 @@ export function streak(activity: Record<string, number> = {}, now = new Date()):
   }
   return count
 }
+
+/** Games against the app's bot are reviewed like any other, but don't count towards your chess.com numbers. */
+export const isBotGame = (id: string) => id.startsWith('bot:')
