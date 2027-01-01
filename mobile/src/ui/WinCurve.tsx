@@ -29,8 +29,8 @@ export function WinCurve({
     <Svg width={width} height={height}>
       <Line x1={0} x2={width} y1={height / 2} y2={height / 2} stroke={p.rule} strokeWidth={1} />
       <Path d={area} fill={p.ink} opacity={0.08} />
-      <Path d={line} stroke={p.ink} strokeWidth={1.5} fill="none" />
-      {cursor !== undefined && <Line x1={x(cursor)} x2={x(cursor)} y1={0} y2={height} stroke={p.good} strokeWidth={1.5} />}
+      <Path d={line} stroke={p.ink} strokeWidth={2} fill="none" />
+      {cursor !== undefined && <Line x1={x(cursor)} x2={x(cursor)} y1={0} y2={height} stroke={p.brandText} strokeWidth={2} />}
       {marks.map((m) => (
         <Circle key={m.ply} cx={x(m.ply)} cy={y(curve[m.ply] ?? 50)} r={4} fill={m.color} />
       ))}

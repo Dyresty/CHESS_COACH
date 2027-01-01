@@ -8,15 +8,13 @@ until you stop making them.
 
 ## What it does
 
-- **Import from chess.com.** Enter your username and it pulls your latest games (rapid by default) from the public chess.com API.
-- **Finds and names your mistakes.** Stockfish runs in your browser and flags every mistake and blunder, tagged by cause:
-  hung a piece, missed their threat, missed a free piece, missed checkmate, allowed checkmate.
-- **Mistake Bank drills.** Each mistake becomes a puzzle from your own game. Get it wrong once and you get a hint;
-  the FSRS scheduler brings it back until you solve it reliably.
-- **Safety check habit.** Before each move in drills and games, three quick questions: what does their last move attack,
-  can I take anything for free, is my piece safe on its new square? (Can be turned off in Settings.)
-- **Second Chance.** Play on from the position where you went wrong, against a bot you can beat.
-- **Progress.** Blunders per game over time, mistakes fixed, and which mistake type costs you the most.
+- **Today's training.** One button, about six minutes: spot what their last move attacks, fix your own mistakes, win free pieces, give checkmate. Missed ones come back at the end and again on later days (FSRS spaced repetition).
+- **Gets your chess.com games by itself.** New games are downloaded when the app opens and checked in the background by Stockfish, which runs on the device. Mistakes are tagged by cause and turned into exercises.
+- **Explains in words.** "Your knight isn't safe on d5. They take it for free with exd5." See `core/explain.ts`.
+- **Game review.** Every move by both sides rated from Brilliant to Blunder, with why it was bad, the better move, and the option to play on from any point.
+- **Full games against a bot** with four strengths, hints, take-backs and a blunder guard. Finished games can be reviewed like any other.
+- **Warm-up** before playing on chess.com, and **Safe or not?** on moves from your own games.
+- **Progress.** Blunders per game, training days, and mistakes by kind with how many are fixed.
 
 Everything runs on your device. Games and progress are stored in the browser's local storage; there is no server.
 
@@ -43,8 +41,7 @@ npx expo start          # needs a development build because of the WebView engin
 npx expo export -p web  # the same app as a website, handy for checking screens
 ```
 
-Extra in the app: **Safe or not?** (judge real moves from your games as safe or unsafe), **game replay** with every
-mistake marked on the moves and on a winning-chances graph, a training streak, and dark mode.
+Checkmate, free-piece and threat positions are mined from bot games with Stockfish by `scripts/build-puzzles.ts` (run with `npx tsx scripts/build-puzzles.ts`, about 10 minutes) and proven correct in `test/threats.test.ts`.
 
 ## Development
 
@@ -60,6 +57,7 @@ Code layout:
 - `core/analyse.ts` turns a PGN into mistakes using engine evaluations and lichess-style winning chances.
 - `core/patterns.ts` names the cause of each mistake from the engine's lines.
 - `src/lib/engine.ts` wraps Stockfish in a Web Worker; `test/nodeEngine.ts` runs the same build in Node for tests.
+- `core/threats.ts` works out which pieces can really be won, `core/explain.ts` puts moves into words, and `core/plan.ts` builds the training.
 - `core/srs.ts` and `core/session.ts` schedule drills and build the daily session.
 - `src/screens/` holds the Today, Drill, Play, Mistakes, Progress and Settings screens.
 

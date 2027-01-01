@@ -1,116 +1,107 @@
 import { router } from 'expo-router'
 import { useState } from 'react'
-import { Alert, Pressable, Switch, TextInput, View } from 'react-native'
+import { Alert, Switch, TextInput, View } from 'react-native'
+import { sync } from '../lib/sync'
 import { resetAll, setState, useStore } from '../state/store'
-import { Button, Row, Rule, T, Title } from '../ui/kit'
-import { Screen } from '../ui/Screen'
+import { Button, Choice, Row, Rule, T, Title } from '../ui/kit'
+import { Screen, TopBar } from '../ui/Screen'
 import { font, radius, space, usePalette } from '../ui/theme'
-
-const TIME_CLASSES = [
-  ['rapid', 'Rapid'],
-  ['blitz', 'Blitz'],
-  ['bullet', 'Bullet'],
-  ['daily', 'Daily'],
-  ['all', 'All'],
-] as const
 
 export default function Settings() {
   const p = usePalette()
   const settings = useStore((s) => s.settings)
   const [name, setName] = useState(settings.username)
   const update = (patch: Partial<typeof settings>) => setState((s) => ({ ...s, settings: { ...s.settings, ...patch } }))
+  const changed = name.trim() !== settings.username && !!name.trim()
+
+  function saveName() {
+    if (!changed) return
+    update({ username: name.trim() })
+    void sync(true)
+  }
 
   return (
-    <Screen>
-      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <Title>Settings</Title>
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
-          <T size={15} weight="medium" tone="soft">
-            Done
-          </T>
-        </Pressable>
-      </Row>
+    <Screen top={<TopBar />}>
+      <Title>Settings</Title>
 
       <View style={{ gap: space.s }}>
-        <T size={14} weight="medium">
-          chess.com username
-        </T>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          onEndEditing={() => name.trim() && update({ username: name.trim() })}
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={{ borderWidth: 1.5, borderColor: p.ink, borderRadius: radius, padding: space.m, fontFamily: font.text, fontSize: 17, color: p.ink }}
+        <T weight="bold">chess.com username</T>
+        <Row>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            onSubmitEditing={saveName}
+            autoCapitalize="none"
+            autoCorrect={false}
+            accessibilityLabel="chess.com username"
+            style={{ flex: 1, minHeight: 52, borderWidth: 1.5, borderColor: p.rule, backgroundColor: p.card, borderRadius: radius, paddingHorizontal: space.m, fontFamily: font.medium, fontSize: 17, color: p.ink }}
+          />
+          {changed && <Button label="Save" onPress={saveName} />}
+        </Row>
+      </View>
+
+      <View style={{ gap: space.s }}>
+        <T weight="bold">Which games to use</T>
+        <Choice
+          value={settings.timeClass}
+          options={[
+            ['rapid', 'Rapid'],
+            ['blitz', 'Blitz'],
+            ['bullet', 'Bullet'],
+            ['all', 'All'],
+          ]}
+          onChange={(v) => {
+            update({ timeClass: v })
+            void sync(true)
+          }}
         />
       </View>
 
       <View style={{ gap: space.s }}>
-        <T size={14} weight="medium">
-          Games to import
-        </T>
-        <Row style={{ flexWrap: 'wrap' }}>
-          {TIME_CLASSES.map(([value, label]) => {
-            const on = settings.timeClass === value
-            return (
-              <Pressable
-                key={value}
-                onPress={() => update({ timeClass: value })}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius, borderWidth: 1.5, borderColor: on ? p.ink : p.rule }}
-              >
-                <T size={15} weight={on ? 'bold' : 'text'}>
-                  {label}
-                </T>
-              </Pressable>
-            )
-          })}
-        </Row>
+        <T weight="bold">Daily training</T>
+        <Choice
+          value={settings.dailySize ?? 12}
+          options={[
+            [6, 'Short, 6'],
+            [12, 'Normal, 12'],
+            [20, 'Long, 20'],
+          ]}
+          onChange={(v) => update({ dailySize: v })}
+        />
       </View>
 
-      <Rule />
-      <Row style={{ justifyContent: 'space-between' }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <T weight="medium">Blunder guard</T>
+      <Row style={{ justifyContent: 'space-between', gap: space.m }}>
+        <View style={{ flex: 1 }}>
+          <T weight="bold">Blunder guard</T>
           <T size={14} tone="soft">
-            In Second Chance games, warns you before a move that loses material and lets you take it back. Also shows the before-you-move checks.
+            In games against the bot, stops you before a move that loses a piece.
           </T>
         </View>
-        <Switch value={settings.safetyCheck} onValueChange={(v) => update({ safetyCheck: v })} trackColor={{ true: p.good, false: p.rule }} thumbColor={p.sheet} />
-      </Row>
-
-      <Row style={{ justifyContent: 'space-between' }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <T weight="medium">New positions per day</T>
-          <T size={14} tone="soft">
-            Reviews of older ones always come first.
-          </T>
-        </View>
-        <Row>
-          <Button kind="secondary" label="−" style={{ minHeight: 40, paddingHorizontal: 14 }} onPress={() => update({ newPerDay: Math.max(1, settings.newPerDay - 1) })} />
-          <T size={20} weight="display" style={{ width: 32, textAlign: 'center' }}>
-            {settings.newPerDay}
-          </T>
-          <Button kind="secondary" label="+" style={{ minHeight: 40, paddingHorizontal: 14 }} onPress={() => update({ newPerDay: Math.min(50, settings.newPerDay + 1) })} />
-        </Row>
+        <Switch accessibilityLabel="Blunder guard" value={settings.safetyCheck} onValueChange={(v) => update({ safetyCheck: v })} trackColor={{ true: p.brand, false: p.rule }} thumbColor="#FFFFFF" />
       </Row>
 
       <Rule />
-      <Button kind="secondary" label="How the app works" onPress={() => router.push('/guide')} />
+      <Button kind="secondary" label="How the app works" onPress={() => router.push('/help')} />
       <Button
         kind="quiet"
         danger
         label="Delete all games and progress"
         onPress={() =>
-          Alert.alert('Delete everything?', 'Your imported games and drill history on this phone will be removed.', [
+          Alert.alert('Delete everything?', 'Your games, mistakes and training history on this phone will be removed. This can’t be undone.', [
             { text: 'Cancel', style: 'cancel' },
-            { text: 'Delete', style: 'destructive', onPress: resetAll },
+            {
+              text: 'Delete',
+              style: 'destructive',
+              onPress: () => {
+                resetAll()
+                router.dismissAll()
+              },
+            },
           ])
         }
       />
       <T size={13} tone="soft">
-        Chess Coach runs Stockfish on your phone. Your games stay on this device. Pieces: cburnett set.
+        Your games stay on this phone. Uses Stockfish and the cburnett pieces.
       </T>
     </Screen>
   )

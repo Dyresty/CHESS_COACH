@@ -3,20 +3,21 @@ import { fetchRecentGames } from '../../../core/chesscom'
 import type { ImportedGame, State } from '../../../core/types'
 import { engine } from '../engine/engine'
 import { getState, setState } from '../state/store'
+import { saveAnalysis } from './sync'
 
-/** Downloads your game list from chess.com (no analysis yet). Returns how many games are in it. */
-export async function refreshLibrary(limit: number): Promise<number> {
+/** Downloads more of your game list from chess.com (no checking yet). Returns how many games chess.com had, up to `limit`. */
+export async function loadHistory(limit: number): Promise<number> {
   const { username, timeClass } = getState().settings
   const games = await fetchRecentGames(username, { limit, timeClass: timeClass === 'all' ? undefined : timeClass, months: 36 })
   setState((s) => {
     const library = { ...(s.library ?? {}) }
-    for (const g of games) library[g.id] = g
+    for (const g of games) if (!s.games[g.id]?.review) library[g.id] = g
     return { ...s, library }
   })
   return games.length
 }
 
-/** Every game we know about: downloaded ones plus any analysed before the history list existed. */
+/** Every game we know about, newest first. */
 export function allGames(games: State['games'], library: State['library']): ImportedGame[] {
   const map = new Map<string, ImportedGame>()
   for (const g of Object.values(games)) {
@@ -26,12 +27,8 @@ export function allGames(games: State['games'], library: State['library']): Impo
   return [...map.values()].sort((a, b) => b.endTime - a.endTime)
 }
 
-/** Analyses one game (or re-analyses an old one without move labels) and saves it, mistakes included. */
+/** Checks one game (or an old one without move labels) and saves it, mistakes included. */
 export async function reviewOne(game: ImportedGame, onProgress: (fraction: number) => void) {
-  const { summary, mistakes } = await analyseGame(game, engine.evaluate, { depth: 11, onProgress: (done, total) => onProgress(done / total) })
-  setState((s) => {
-    const merged = { ...s.mistakes }
-    for (const m of mistakes) merged[m.id] ??= m
-    return { ...s, games: { ...s.games, [summary.id]: summary }, mistakes: merged }
-  })
+  const { summary, mistakes } = await analyseGame(game, engine.evaluate, { onProgress: (done, total) => onProgress(done / total) })
+  saveAnalysis(summary, mistakes)
 }

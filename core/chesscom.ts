@@ -45,7 +45,8 @@ export function toImportedGame(g: ApiGame, username: string): ImportedGame | nul
   return {
     id: g.uuid ?? g.url,
     url: g.url,
-    pgn: g.pgn,
+    // Clock times are most of a PGN's size and nothing uses them.
+    pgn: g.pgn.replace(/\s*\{[^}]*\}/g, '').replace(/ \d+\.\.\./g, ''),
     endTime: g.end_time * 1000,
     timeClass: g.time_class,
     userColor,
