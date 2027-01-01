@@ -43,7 +43,7 @@ jobs:
       - run: npx expo prebuild --platform android --no-install
 
       # Saved games outgrow the storage library's 6 MB default after a few hundred reviews.
-      - run: echo "AsyncStorage_db_size_in_MB=64" >> android/gradle.properties
+      - run: printf "\nAsyncStorage_db_size_in_MB=64\n" >> android/gradle.properties
 
       # Release build signed with the template's standard debug key: fine for installing directly,
       # and the same key every time, so updates install over the old version without losing data.
